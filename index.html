@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<!-- YouTube needs our origin as referrer; this never sends it the gift code. -->
+<!-- YouTube needs our origin as referrer; this never sends it the gift link. -->
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Merry Christmas!</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&display=swap">
@@ -44,25 +44,20 @@
     text-shadow: 0 3px 16px #000;
   }
   .started main { opacity: 1; visibility: visible; }
-  /* The greeting glides up as the code fades in below it. */
+  /* The greeting glides up as the gift fades in below it. */
   #gift { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden;
     transition: grid-template-rows 1.5s, opacity 2s; }
-  #gift[hidden] { display: none; }
+  #gift[hidden], #redeem[hidden] { display: none; }
   #gift > div { min-height: 0; overflow: hidden; }
   .revealed #gift { grid-template-rows: 1fr; opacity: 1; visibility: visible; pointer-events: auto; }
   #gift p { margin: 0 0 10px; }
-  #code {
-    display: inline-block; max-width: 100%; padding: 12px 22px; border-radius: 10px;
-    background: #fffaf0; color: #a3141f; user-select: all; overflow-wrap: anywhere;
-    font: 700 clamp(1.15rem, 4.5vw, 2.1rem)/1.2 ui-monospace, Consolas, monospace; letter-spacing: .06em;
+  #redeem {
+    display: inline-block; margin: 6px; padding: 16px 34px; border-radius: 99px;
+    background: #c01f2d; color: #fff; text-decoration: none;
+    font-size: clamp(1.15rem, 4.5vw, 1.7rem); font-weight: 700; line-height: 1.2;
   }
-  .actions { display: flex; justify-content: center; gap: 12px; padding: 14px 0 6px; }
-  .actions > * {
-    padding: 10px 20px; border: 2px solid #fff; border-radius: 99px; cursor: pointer;
-    font: 600 1rem/1.2 system-ui, sans-serif; text-decoration: none; color: #fff; background: rgb(0 0 0 / .4);
-  }
-  .actions > a { background: #c01f2d; border-color: #c01f2d; }
-  .actions > :focus-visible { outline: 3px solid #ffd977; outline-offset: 2px; }
+  #redeem:hover { background: #d92c3b; }
+  #redeem:focus-visible { outline: 3px solid #ffd977; outline-offset: 2px; }
 </style>
 </head>
 <body>
@@ -77,39 +72,39 @@
   <h1>Merry Christmas!</h1>
   <div id="gift" hidden>
     <div>
-      <p>Here is your Steam gift card code 🎁</p>
-      <div id="code"></div>
-      <div class="actions">
-        <button id="copy" type="button">Copy code</button>
-        <a id="redeem" target="_blank" rel="noopener noreferrer">Redeem on Steam</a>
-      </div>
+      <p id="message">There is a Steam gift card waiting for you 🎁</p>
+      <a id="redeem" target="_blank" rel="noopener noreferrer">Redeem your gift card</a>
     </div>
   </div>
 </main>
 
 <script>
   const VIDEO_ID = 'bUo1PgKksgw';
-  const CODE_DELAY_MS = 5000; // from the click until the code fades in
+  const GIFT_DELAY_MS = 5000; // from the click until the gift fades in
   const $ = id => document.getElementById(id);
 
-  // Usage: index.html?code=XXXXX-XXXXX-XXXXX
-  const code = (new URLSearchParams(location.search).get('code') || '').trim();
-  if (code) {
-    $('code').textContent = code; // textContent: never interpret the parameter as HTML
-    $('redeem').href = 'https://store.steampowered.com/account/redeemwalletcode?code=' + encodeURIComponent(code);
-    $('gift').hidden = false;
+  // Usage: index.html?link=https://store.steampowered.com/...
+  // Only Steam links are accepted, so this page can't be used to disguise others.
+  const ALLOWED_HOSTS = ['steampowered.com', 'steamcommunity.com', 's.team'];
+
+  function giftLink() {
+    // A link pasted in as is may contain & or #, so take everything after "link=".
+    const raw = location.href.split(/[?&]link=/).slice(1).join('&link=');
+    if (!raw) return null;
+    try {
+      const url = new URL(/^https?:\/\//i.test(raw) ? raw : decodeURIComponent(raw));
+      const allowed = ALLOWED_HOSTS.some(h => url.hostname === h || url.hostname.endsWith('.' + h));
+      return url.protocol === 'https:' && allowed ? url.href : '';
+    } catch { return ''; }
   }
 
-  $('copy').onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(code);
-      $('copy').textContent = 'Copied!';
-    } catch {
-      getSelection().selectAllChildren($('code'));
-      $('copy').textContent = 'Selected, now copy it';
-    }
-    setTimeout(() => $('copy').textContent = 'Copy code', 2500);
-  };
+  const link = giftLink();
+  if (link) $('redeem').href = link;
+  if (link === '') {
+    $('message').textContent = 'This gift link does not look right. Please ask the sender to check it.';
+    $('redeem').hidden = true;
+  }
+  $('gift').hidden = link === null;
 
   let player, ready = false, started = false;
 
@@ -141,7 +136,7 @@
     if (started) return;
     started = true;
     document.body.classList.add('started');
-    setTimeout(() => document.body.classList.add('revealed'), CODE_DELAY_MS);
+    setTimeout(() => document.body.classList.add('revealed'), GIFT_DELAY_MS);
     if (ready) playWithSound();
     // iPhones have no page fullscreen; the video still fills the window there.
     document.documentElement.requestFullscreen?.().catch(() => {});
