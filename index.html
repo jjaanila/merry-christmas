@@ -23,14 +23,15 @@
   #start {
     position: fixed; inset: 0; width: 100%; padding: 20px; border: 0;
     display: grid; place-content: center; gap: 18px; justify-items: center;
-    background: #0b1f17; /* opaque: the video stays hidden until the click */
+    background: #0b1f17; /* opaque: hides the video until raiseCurtain() */
     cursor: pointer; font: inherit; color: inherit;
     transition: background 1s;
   }
   #start span { font-size: clamp(1.3rem, 5vw, 2.2rem); font-weight: 600; line-height: 1.3; }
   #start .go { margin-top: 10px; padding: 14px 28px; border-radius: 99px; background: #c01f2d; font-size: clamp(1.05rem, 4vw, 1.4rem); }
   #start:focus-visible .go { outline: 3px solid #ffd977; outline-offset: 3px; }
-  .started #start { background: none; cursor: default; }
+  .started #start { cursor: default; }
+  .curtain-up #start { background: none; }
   .started #start span { display: none; }
 
   main {
@@ -112,7 +113,25 @@
     player.seekTo(0, true); // it has been playing muted behind the instructions
     player.unMute();
     player.setVolume(100);
-    player.playVideo();
+    // An unnecessary play command could make YouTube flash its play icon.
+    if (player.getPlayerState() !== YT.PlayerState.PLAYING) player.playVideo();
+    raiseCurtain();
+  }
+
+  // YouTube briefly flashes a play/pause icon when playback starts. Keep the video
+  // covered until it has played steadily for a second, or for 4 seconds at most.
+  function raiseCurtain() {
+    const began = Date.now();
+    let playingSince = null;
+    const timer = setInterval(() => {
+      const now = Date.now();
+      if (player.getPlayerState() !== YT.PlayerState.PLAYING) playingSince = null;
+      else playingSince ??= now;
+      if ((playingSince && now - playingSince >= 1000) || now - began >= 4000) {
+        clearInterval(timer);
+        document.body.classList.add('curtain-up');
+      }
+    }, 100);
   }
 
   function onYouTubeIframeAPIReady() { // called by YouTube's script
