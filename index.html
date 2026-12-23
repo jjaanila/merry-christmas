@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<!-- YouTube needs our origin as referrer; this never sends it the gift code. -->
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Merry Christmas!</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&display=swap">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1f17; }
+  body { color: #fff; font-family: system-ui, sans-serif; }
+
+  /* Fill the window with a 16:9 video, cropping rather than letterboxing. */
+  #video { position: fixed; inset: 0; overflow: hidden; }
+  #video iframe {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: max(100vw, 177.78vh); height: max(100vh, 56.25vw); border: 0;
+  }
+  /* Sits above the iframe so that a click anywhere reaches this page. */
+  #start {
+    position: fixed; inset: 0; width: 100%; border: 0; background: none;
+    cursor: pointer; font: inherit; color: inherit;
+  }
+  #start span {
+    position: absolute; top: max(20px, env(safe-area-inset-top)); left: 50%;
+    transform: translateX(-50%); white-space: nowrap;
+    padding: 10px 18px; border-radius: 99px; background: rgb(0 0 0 / .65);
+  }
+  #start:focus-visible span { outline: 3px solid #ffd977; }
+  .started #start { cursor: default; }
+  .started #start span { display: none; }
+
+  main {
+    position: fixed; inset: auto 0 0; padding: 90px 20px max(32px, env(safe-area-inset-bottom));
+    text-align: center; pointer-events: none;
+    background: linear-gradient(transparent, rgb(0 0 0 / .8) 55%);
+  }
+  h1 {
+    margin: 0 0 14px; font: 700 clamp(2.6rem, 8vw, 5.5rem)/1 "Mountains of Christmas", cursive;
+    text-shadow: 0 3px 16px #000;
+  }
+  #gift { pointer-events: auto; }
+  #gift p { margin: 0 0 10px; }
+  #code {
+    display: inline-block; max-width: 100%; padding: 12px 22px; border-radius: 10px;
+    background: #fffaf0; color: #a3141f; user-select: all; overflow-wrap: anywhere;
+    font: 700 clamp(1.15rem, 4.5vw, 2.1rem)/1.2 ui-monospace, Consolas, monospace; letter-spacing: .06em;
+  }
+  .actions { display: flex; justify-content: center; gap: 12px; margin-top: 14px; }
+  .actions > * {
+    padding: 10px 20px; border: 2px solid #fff; border-radius: 99px; cursor: pointer;
+    font: 600 1rem/1.2 system-ui, sans-serif; text-decoration: none; color: #fff; background: rgb(0 0 0 / .4);
+  }
+  .actions > a { background: #c01f2d; border-color: #c01f2d; }
+  .actions > :focus-visible { outline: 3px solid #ffd977; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<div id="video"><div id="player"></div></div>
+<button id="start" type="button"><span>🔊 Click for sound and fullscreen</span></button>
+
+<main>
+  <h1>Merry Christmas!</h1>
+  <div id="gift" hidden>
+    <p>Here is your Steam gift card code 🎁</p>
+    <div id="code"></div>
+    <div class="actions">
+      <button id="copy" type="button">Copy code</button>
+      <a id="redeem" target="_blank" rel="noopener noreferrer">Redeem on Steam</a>
+    </div>
+  </div>
+</main>
+
+<script>
+  const VIDEO_ID = 'bUo1PgKksgw';
+  const $ = id => document.getElementById(id);
+
+  // Usage: index.html?code=XXXXX-XXXXX-XXXXX
+  const code = (new URLSearchParams(location.search).get('code') || '').trim();
+  if (code) {
+    $('code').textContent = code; // textContent: never interpret the parameter as HTML
+    $('redeem').href = 'https://store.steampowered.com/account/redeemwalletcode?code=' + encodeURIComponent(code);
+    $('gift').hidden = false;
+  }
+
+  $('copy').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      $('copy').textContent = 'Copied!';
+    } catch {
+      getSelection().selectAllChildren($('code'));
+      $('copy').textContent = 'Selected, now copy it';
+    }
+    setTimeout(() => $('copy').textContent = 'Copy code', 2500);
+  };
+
+  let player, ready = false, started = false;
+
+  function playWithSound() {
+    player.unMute();
+    player.setVolume(100);
+    player.playVideo();
+  }
+
+  function onYouTubeIframeAPIReady() { // called by YouTube's script
+    player = new YT.Player('player', {
+      videoId: VIDEO_ID,
+      playerVars: {
+        autoplay: 1, mute: 1, controls: 0, playsinline: 1, rel: 0,
+        disablekb: 1, iv_load_policy: 3, loop: 1, playlist: VIDEO_ID
+      },
+      events: {
+        onReady() {
+          ready = true;
+          if (started) playWithSound(); else player.playVideo();
+        },
+        onError(e) { console.error('YouTube player error', e.data); }
+      }
+    });
+  }
+
+  $('start').onclick = () => {
+    if (started) return;
+    started = true;
+    document.body.classList.add('started');
+    if (ready) playWithSound();
+    // iPhones have no page fullscreen; the video still fills the window there.
+    document.documentElement.requestFullscreen?.().catch(() => {});
+  };
+</script>
+<script src="https://www.youtube.com/iframe_api" async></script>
+</body>
+</html>
