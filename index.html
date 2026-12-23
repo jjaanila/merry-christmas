@@ -19,37 +19,43 @@
     position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
     width: max(100vw, 177.78vh); height: max(100vh, 56.25vw); border: 0;
   }
-  /* Sits above the iframe so that a click anywhere reaches this page. */
+  /* Opening screen. Stays above the iframe so that clicks reach this page. */
   #start {
-    position: fixed; inset: 0; width: 100%; border: 0; background: none;
-    cursor: pointer; font: inherit; color: inherit;
+    position: fixed; inset: 0; width: 100%; padding: 20px; border: 0;
+    display: grid; place-content: center; gap: 18px; justify-items: center;
+    background: rgb(0 0 0 / .7); cursor: pointer; font: inherit; color: inherit;
+    transition: background 1s;
   }
-  #start span {
-    position: absolute; top: max(20px, env(safe-area-inset-top)); left: 50%;
-    transform: translateX(-50%); white-space: nowrap;
-    padding: 10px 18px; border-radius: 99px; background: rgb(0 0 0 / .65);
-  }
-  #start:focus-visible span { outline: 3px solid #ffd977; }
-  .started #start { cursor: default; }
+  #start span { font-size: clamp(1.3rem, 5vw, 2.2rem); font-weight: 600; line-height: 1.3; }
+  #start .go { margin-top: 10px; padding: 14px 28px; border-radius: 99px; background: #c01f2d; font-size: clamp(1.05rem, 4vw, 1.4rem); }
+  #start:focus-visible .go { outline: 3px solid #ffd977; outline-offset: 3px; }
+  .started #start { background: none; cursor: default; }
   .started #start span { display: none; }
 
   main {
     position: fixed; inset: auto 0 0; padding: 90px 20px max(32px, env(safe-area-inset-bottom));
     text-align: center; pointer-events: none;
+    opacity: 0; visibility: hidden; transition: opacity 1.5s;
     background: linear-gradient(transparent, rgb(0 0 0 / .8) 55%);
   }
   h1 {
     margin: 0 0 14px; font: 700 clamp(2.6rem, 8vw, 5.5rem)/1 "Mountains of Christmas", cursive;
     text-shadow: 0 3px 16px #000;
   }
-  #gift { pointer-events: auto; }
+  .started main { opacity: 1; visibility: visible; }
+  /* The greeting glides up as the code fades in below it. */
+  #gift { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden;
+    transition: grid-template-rows 1.5s, opacity 2s; }
+  #gift[hidden] { display: none; }
+  #gift > div { min-height: 0; overflow: hidden; }
+  .revealed #gift { grid-template-rows: 1fr; opacity: 1; visibility: visible; pointer-events: auto; }
   #gift p { margin: 0 0 10px; }
   #code {
     display: inline-block; max-width: 100%; padding: 12px 22px; border-radius: 10px;
     background: #fffaf0; color: #a3141f; user-select: all; overflow-wrap: anywhere;
     font: 700 clamp(1.15rem, 4.5vw, 2.1rem)/1.2 ui-monospace, Consolas, monospace; letter-spacing: .06em;
   }
-  .actions { display: flex; justify-content: center; gap: 12px; margin-top: 14px; }
+  .actions { display: flex; justify-content: center; gap: 12px; padding: 14px 0 6px; }
   .actions > * {
     padding: 10px 20px; border: 2px solid #fff; border-radius: 99px; cursor: pointer;
     font: 600 1rem/1.2 system-ui, sans-serif; text-decoration: none; color: #fff; background: rgb(0 0 0 / .4);
@@ -60,22 +66,29 @@
 </head>
 <body>
 <div id="video"><div id="player"></div></div>
-<button id="start" type="button"><span>🔊 Click for sound and fullscreen</span></button>
+<button id="start" type="button">
+  <span>🔊 Turn your volume up</span>
+  <span>🖥️ Get ready for fullscreen</span>
+  <span class="go">Click anywhere to start</span>
+</button>
 
 <main>
   <h1>Merry Christmas!</h1>
   <div id="gift" hidden>
-    <p>Here is your Steam gift card code 🎁</p>
-    <div id="code"></div>
-    <div class="actions">
-      <button id="copy" type="button">Copy code</button>
-      <a id="redeem" target="_blank" rel="noopener noreferrer">Redeem on Steam</a>
+    <div>
+      <p>Here is your Steam gift card code 🎁</p>
+      <div id="code"></div>
+      <div class="actions">
+        <button id="copy" type="button">Copy code</button>
+        <a id="redeem" target="_blank" rel="noopener noreferrer">Redeem on Steam</a>
+      </div>
     </div>
   </div>
 </main>
 
 <script>
   const VIDEO_ID = 'bUo1PgKksgw';
+  const CODE_DELAY_MS = 5000; // from the click until the code fades in
   const $ = id => document.getElementById(id);
 
   // Usage: index.html?code=XXXXX-XXXXX-XXXXX
@@ -100,6 +113,7 @@
   let player, ready = false, started = false;
 
   function playWithSound() {
+    player.seekTo(0, true); // it has been playing muted behind the instructions
     player.unMute();
     player.setVolume(100);
     player.playVideo();
@@ -126,6 +140,7 @@
     if (started) return;
     started = true;
     document.body.classList.add('started');
+    setTimeout(() => document.body.classList.add('revealed'), CODE_DELAY_MS);
     if (ready) playWithSound();
     // iPhones have no page fullscreen; the video still fills the window there.
     document.documentElement.requestFullscreen?.().catch(() => {});
